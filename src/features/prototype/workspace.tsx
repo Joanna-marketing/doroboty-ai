@@ -16,6 +16,8 @@ import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
 import { RecruitingApplication } from "./recruiting-application";
 import { CandidateApplication } from "./candidate-application";
+import { WorkSampleFields } from "./work-sample";
+import { newWorkSample, workSampleJobId, workSampleSchema } from "./work-sample-model";
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -231,6 +233,11 @@ export function SavedPage() {
 }
 export function ApplyPage() {
   const { slug } = useParams();
+  const { state } = usePrototype();
+  return <ApplyForm key={`${state.activePersonId}:${slug}`} slug={slug} />;
+}
+
+function ApplyForm({ slug }: { slug: string | undefined }) {
   const { state, run } = usePrototype();
   const person = currentPerson(state)!;
   const navigate = useNavigate();
@@ -239,6 +246,9 @@ export function ApplyPage() {
   const notes = draft?.notes ?? "";
   const generated = draft?.generated ?? "";
   const [answer, setAnswer] = useState(draft?.answer ?? "");
+  const [sample, setSample] = useState(draft?.workSample);
+  const sampleHeading = useRef<HTMLHeadingElement>(null);
+  const sampleIncomplete = sample && !workSampleSchema.safeParse(sample).success;
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -255,7 +265,7 @@ export function ApplyPage() {
   }, [submitted, navigate]);
   const answerLength = answer.trim().length;
   const answerInvalid = attempted && answerLength < MIN_APPLICATION_ANSWER_LENGTH;
-  const consentInvalid = attempted && !consent;
+  const consentInvalid = attempted && !consent && !sampleIncomplete;
   if (!job) return <NotFound />;
   const existing = state.applications.find(
     (x) => x.jobId === job.id && x.candidateId === person.id,
@@ -277,19 +287,33 @@ export function ApplyPage() {
       answerInput.current?.focus();
       return;
     }
+    if (sampleIncomplete) {
+      sampleHeading.current?.focus();
+      return;
+    }
     if (!consent) {
       document.getElementById("application-consent")?.focus();
       return;
     }
-    if (run({ type: "submit", jobId: job!.id, notes, generated, answer, consent })) {
-      submittedOnce.current = true;
-      setSubmitted(true);
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const rect = sendButton.current?.getBoundingClientRect();
-        if (rect)
-          setConfettiOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-      }
+    submittedOnce.current = true;
+    const rect = sendButton.current?.getBoundingClientRect();
+    if (
+      !run({
+        type: "submit",
+        jobId: job!.id,
+        notes,
+        generated,
+        answer,
+        consent,
+        workSample: sample,
+      })
+    ) {
+      submittedOnce.current = false;
+      return;
     }
+    setSubmitted(true);
+    if (rect && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      setConfettiOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   }
   return (
     <section className="pp-container application-page">
@@ -352,6 +376,65 @@ export function ApplyPage() {
                 : `Minimum ${MIN_APPLICATION_ANSWER_LENGTH} znaków. Obecnie: ${answerLength}.`}
             </p>
           </section>
+          {job.id === workSampleJobId && (
+            <section
+              className="application-form-section grid gap-4"
+              aria-labelledby="sample-heading"
+            >
+              <h3 id="sample-heading" tabIndex={-1} ref={sampleHeading}>
+                Próbka pracy
+              </h3>
+              <p className="application-help">
+                Opcjonalne zadanie · około 15 minut · fikcyjne dane.
+              </p>
+              {sample ? (
+                <>
+                  <WorkSampleFields
+                    disabled={submitted}
+                    value={sample}
+                    onChange={(value) => {
+                      setSample(value);
+                      setConsent(false);
+                    }}
+                  />
+                  {attempted && sampleIncomplete && (
+                    <p className="error-message" role="alert">
+                      Uzupełnij dwa różne zgłoszenia i oba opisy albo usuń próbkę z aplikacji.
+                    </p>
+                  )}
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={submitted}
+                      onClick={() => {
+                        setSample(undefined);
+                        setConsent(false);
+                        sampleHeading.current?.focus();
+                      }}
+                    >
+                      Usuń próbkę z aplikacji
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitted}
+                    onClick={() => {
+                      setSample(newWorkSample());
+                      setConsent(false);
+                      sampleHeading.current?.focus();
+                    }}
+                  >
+                    Wykonaj zadanie
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
           <div className="application-form-section application-submit">
             <label className="application-consent">
               <Checkbox
@@ -364,7 +447,8 @@ export function ApplyPage() {
                 aria-label="Zatwierdzam treść i przesłanie aplikacji"
               />
               <span>
-                Zatwierdzam treść aplikacji i przesłanie profilu oraz przykładowego CV pracodawcy.
+                Zatwierdzam treść aplikacji i przesłanie profilu, przykładowego CV
+                {sample ? " oraz próbki pracy" : ""} pracodawcy.
               </span>
             </label>
             {consentInvalid && (
@@ -387,7 +471,16 @@ export function ApplyPage() {
                 disabled={submitted}
                 variant="outline"
                 onClick={() => {
-                  if (run({ type: "draft", jobId: job.id, notes, generated, answer }))
+                  if (
+                    run({
+                      type: "draft",
+                      jobId: job.id,
+                      notes,
+                      generated,
+                      answer,
+                      workSample: sample,
+                    })
+                  )
                     setMessage("Szkic został zapisany.");
                 }}
               >

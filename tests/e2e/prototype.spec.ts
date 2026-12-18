@@ -995,3 +995,78 @@ test("candidate snapshot supports custom CV and long content at desktop and mobi
     record.answer,
   );
 });
+
+test("work sample flows from candidate draft to manual employer review and invitation", async ({
+  page,
+}, testInfo) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/oferty/ai-operations-specialist");
+  await page.getByRole("link", { name: "Aplikuj", exact: true }).click();
+  await page
+    .getByLabel("Dlaczego pasujesz do tej roli?")
+    .fill("Projektuję przepływy automatyzacji i sprawdzam obie klasy błędów.");
+  await page.getByRole("button", { name: "Wykonaj zadanie" }).click();
+  const response = "Brak kabla dotyczy konkretnego zamówienia.";
+  await page.getByLabel("Uzasadnienie korekty 1").fill(response);
+  await page.getByRole("button", { name: "Zapisz szkic" }).click();
+  await page.reload();
+  await expect(page.getByLabel("Uzasadnienie korekty 1")).toHaveValue(response);
+  await page.getByRole("button", { name: "Wyślij aplikację", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Uzupełnij dwa różne zgłoszenia" }),
+  ).toBeVisible();
+  for (const [index, id, label] of [
+    [0, "Z02", "REKLAMACJA"],
+    [1, "Z04", "PYTANIE"],
+  ] as const) {
+    await page.locator(`#sample-message-${index}`).click();
+    await page.getByRole("option", { name: id, exact: true }).click();
+    await page.locator(`#sample-label-${index}`).click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  }
+  await page.getByLabel("Uzasadnienie korekty 2").fill("Klient pyta o procedurę.");
+  await page
+    .getByLabel("Co zmienisz w automatyzacji?")
+    .fill(
+      "Najpierw wykrywam konkretny problem z zamówieniem. Pytanie o samą procedurę trafia do kolejki pytań.",
+    );
+  await page
+    .getByLabel("Jak sprawdzisz efekt?")
+    .fill(
+      "Porównam starą i nową wersję na nowych, ręcznie oznaczonych wiadomościach. Zmierzę pominięte reklamacje oraz pytania błędnie skierowane do reklamacji.",
+    );
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Wyślij aplikację", exact: true }).click();
+  await page.getByRole("link", { name: "AI Operations Specialist", exact: true }).click();
+  await page.getByRole("tab", { name: "Próbka pracy" }).click();
+  await expect(page.getByText(response, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zapisz ocenę próbki" })).toHaveCount(0);
+  const id = page.url().split("/").pop();
+  await choose(page, "Karolina Wiśniewska");
+  await page.goto(`/#/app/kandydaci/${id}`);
+  await page.getByRole("tab", { name: "CV", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Pobierz CV (PDF)" })).toBeVisible();
+  await page.getByRole("tab", { name: "Próbka pracy" }).click();
+  for (const axis of ["diagnosis", "change", "verification"]) {
+    await page.locator(`#sample-score-${axis}`).click();
+    await page.getByRole("option", { name: "2", exact: true }).click();
+  }
+  const note = "Trafne obie korekty. Test uwzględnia dwa kierunki błędu.";
+  await page.getByLabel("Uzasadnienie oceny").fill(note);
+  await page.getByRole("button", { name: "Zapisz ocenę próbki" }).click();
+  await expect(page.getByText("Ocena próbki została zapisana.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("tab", { name: "Próbka pracy" }).click();
+  await expect(page.getByText("Suma: 6/6")).toBeVisible();
+  await expect(page.getByLabel("Uzasadnienie oceny")).toHaveValue(note);
+  await expect(page.locator(".record-stage")).toHaveText("Aplikacja wysłana");
+  await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
+  await page.getByRole("button", { name: "Zaproszenie na rozmowę", exact: true }).click();
+  await expect(page.locator(".record-stage")).toHaveText("Zaproszenie na rozmowę");
+
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.screenshot({ path: testInfo.outputPath("doroboty-arena.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("tab", { name: "Próbka pracy" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

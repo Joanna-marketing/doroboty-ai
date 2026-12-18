@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  draftWorkSampleSchema,
+  workSampleJobId,
+  workSampleReviewSchema,
+  workSampleSchema,
+  type WorkSample,
+  type WorkSampleReview,
+} from "./work-sample-model";
 import marketplace from "./data/marketplace.json" with { type: "json" };
 import people from "./data/people.json" with { type: "json" };
 import type { JobWithCompany } from "@/features/jobs/types";
@@ -115,6 +123,8 @@ const applicationSchema = z.object({
   answer: text.min(MIN_APPLICATION_ANSWER_LENGTH),
   sourceNotes: text,
   generatedAnswer: text,
+  workSample: workSampleSchema.optional(),
+  workSampleReview: workSampleReviewSchema.optional(),
   score: z.number().int().min(0).max(100),
   summary: text,
   stage: z.enum(stages),
@@ -129,6 +139,7 @@ const draftSchema = z.object({
   notes: text,
   generated: text,
   answer: text,
+  workSample: draftWorkSampleSchema.optional(),
 });
 export const stateSchema = z
   .object({
@@ -170,6 +181,8 @@ export const stateSchema = z
       )
         problem("Invalid application reference");
       keys.add(key);
+      if ((a.workSample && a.jobId !== workSampleJobId) || (a.workSampleReview && !a.workSample))
+        problem("Invalid work sample reference");
       if (a.events[0]?.stage !== "submitted" || a.events.at(-1)?.stage !== a.stage)
         problem("Invalid application history");
       for (let i = 1; i < a.events.length; i++) {
@@ -184,6 +197,8 @@ export const stateSchema = z
         if (after.at < before.at) problem("Invalid event order");
       }
     }
+    if (s.drafts.some((draft) => draft.workSample && draft.jobId !== workSampleJobId))
+      problem("Invalid draft work sample reference");
     for (const list of [s.saved, s.drafts]) {
       const pairs = new Set<string>();
       for (const item of list) {
@@ -201,7 +216,14 @@ export type Action =
   | { type: "select_person"; id: string | null }
   | { type: "profile"; value: z.infer<typeof profileSchema> }
   | { type: "toggle_saved"; jobId: string }
-  | { type: "draft"; jobId: string; notes: string; generated: string; answer: string }
+  | {
+      type: "draft";
+      jobId: string;
+      notes: string;
+      generated: string;
+      answer: string;
+      workSample?: WorkSample;
+    }
   | {
       type: "submit";
       jobId: string;
@@ -209,7 +231,9 @@ export type Action =
       generated: string;
       answer: string;
       consent: boolean;
+      workSample?: WorkSample;
     }
+  | { type: "review_work_sample"; applicationId: string; review: WorkSampleReview }
   | { type: "stage"; applicationId: string; stage: Stage; note: string }
   | { type: "withdraw"; applicationId: string }
   | { type: "publish"; job: z.infer<typeof jobSchema> }
@@ -310,6 +334,7 @@ export function transition(
         answer: action.answer,
         sourceNotes: action.notes,
         generatedAnswer: action.generated,
+        workSample: action.workSample,
         score: p.exampleScore,
         summary: p.exampleSummary,
         stage: "submitted",
@@ -317,6 +342,12 @@ export function transition(
       }),
     );
     s.drafts = s.drafts.filter((x) => !(x.candidateId === p.id && x.jobId === job.id));
+  } else if (action.type === "review_work_sample") {
+    const p = employer();
+    const application = s.applications.find((x) => x.id === action.applicationId);
+    if (!application?.workSample || application.companyId !== p.companyId)
+      return fail("Nie można ocenić tej próbki.");
+    application.workSampleReview = workSampleReviewSchema.parse(action.review);
   } else if (action.type === "stage" || action.type === "withdraw") {
     const application = s.applications.find((x) => x.id === action.applicationId);
     if (!application) return fail("Nie znaleziono aplikacji.");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, transition, stateSchema, type State } from "./model";
+import { newWorkSample, workSampleJobId, type WorkSample } from "./work-sample-model";
 const time = "2026-11-03T10:00:00.000Z";
 function as(state: State, id: string) {
   return transition(state, { type: "select_person", id });
@@ -137,5 +138,60 @@ describe("coherent browser scenario", () => {
     expect(() =>
       transition(state, { type: "publish", job: { ...updated, salaryMin: 500, salaryMax: 1 } }),
     ).toThrow();
+  });
+});
+
+describe("optional work sample", () => {
+  const workSample: WorkSample = {
+    corrections: [
+      { id: "Z02", label: "REKLAMACJA", reason: "Missing part." },
+      { id: "Z04", label: "PYTANIE", reason: "Question about the process." },
+    ],
+    change: "Distinguish specific problems from questions about procedures.",
+    verification: "Compare both types of errors on new examples.",
+  };
+  const submission = {
+    type: "submit",
+    jobId: workSampleJobId,
+    notes: "",
+    generated: "",
+    answer: "I compare both directions of classification errors.",
+    consent: true,
+  } as const;
+
+  it("allows a partial draft and a sample-free application, but rejects incomplete submissions", () => {
+    const candidate = as(initialState(), "candidate-anna");
+    const partial = newWorkSample();
+    const draft = transition(candidate, { ...submission, type: "draft", workSample: partial });
+    expect(draft.drafts[0].workSample).toEqual(partial);
+    expect(() => transition(draft, { ...submission, workSample: partial })).toThrow();
+    expect(transition(draft, submission).applications.at(-1)?.workSample).toBeUndefined();
+    expect(() =>
+      transition(candidate, { ...submission, jobId: candidate.jobs[0].id, workSample }),
+    ).toThrow();
+  });
+
+  it("stores a snapshot and lets only the relevant company assess it without changing stage", () => {
+    const candidate = as(initialState(), "candidate-anna");
+    const submitted = transition(
+      candidate,
+      { ...submission, workSample },
+      time,
+      "work-sample-demo",
+    );
+    const action = {
+      type: "review_work_sample",
+      applicationId: "work-sample-demo",
+      review: { diagnosis: 0, change: 1, verification: 2, note: "Manual assessment." },
+    } as const;
+    expect(() => transition(as(submitted, "employer-northstar"), action)).toThrow();
+    const result = transition(as(submitted, "employer-brightlabs"), action);
+    const application = result.applications.at(-1);
+    expect(application?.workSample).toEqual(workSample);
+    expect(application?.workSampleReview).toEqual(action.review);
+    expect(application?.stage).toBe("submitted");
+    expect(stateSchema.parse(JSON.parse(JSON.stringify(result))).applications.at(-1)).toEqual(
+      application,
+    );
   });
 });

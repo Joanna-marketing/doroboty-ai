@@ -4,6 +4,7 @@ import { ProcessTimeline } from "@/components/process-timeline";
 import { RecordSheet } from "@/components/record-sheet";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
+import { WorkSampleAssessment, WorkSampleRead } from "./work-sample";
 import { stageLabels, type Application, type Stage } from "./model";
 
 type RecordEvent = { stage: Stage; at: string; note?: string };
@@ -22,10 +23,7 @@ export function ApplicationRecord({
   children,
   footer,
 }: {
-  application: Pick<
-    Application,
-    "candidateId" | "candidateName" | "jobTitle" | "stage" | "answer" | "cv" | "score" | "summary"
-  >;
+  application: Application;
   companyName: string;
   audience: "candidate" | "employer";
   history: RecordEvent[];
@@ -93,6 +91,22 @@ export function ApplicationRecord({
                 </>
               ),
             },
+            ...(application.workSample
+              ? [
+                  {
+                    value: "work-sample",
+                    label: "Próbka pracy",
+                    content: (
+                      <>
+                        <WorkSampleRead sample={application.workSample} />
+                        {!candidate && (
+                          <WorkSampleAssessment key={application.id} application={application} />
+                        )}
+                      </>
+                    ),
+                  },
+                ]
+              : []),
           ]}
           footer={footer}
         >
