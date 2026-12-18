@@ -8,8 +8,12 @@ function browserStorage(): StoragePort | null {
     return null;
   }
 }
-function useStore() {
-  const [loaded] = useState(() => readState(browserStorage()));
+function useStore(createPreviewState?: () => State) {
+  const [loaded] = useState(() =>
+    createPreviewState
+      ? { state: createPreviewState(), issue: "", blocked: false, original: null }
+      : readState(browserStorage()),
+  );
   const [state, setState] = useState(loaded.state);
   const [issue, setIssue] = useState(loaded.issue);
   const [error, setError] = useState("");
@@ -19,7 +23,7 @@ function useStore() {
     latest.current = next;
     setState(next);
     setError("");
-    if (blocked && !replace) return;
+    if (createPreviewState || (blocked && !replace)) return;
     try {
       saveState(browserStorage(), next);
       setIssue("");
@@ -63,13 +67,19 @@ function useStore() {
     run,
     importState,
     clearError: () => setError(""),
-    reset: () => commit(initialState(), true),
+    reset: () => commit(createPreviewState ? createPreviewState() : initialState(), true),
   };
 }
 type Store = ReturnType<typeof useStore>;
 const Context = createContext<Store | null>(null);
-export function PrototypeProvider({ children }: { children: ReactNode }) {
-  const store = useStore();
+export function PrototypeProvider({
+  children,
+  createPreviewState,
+}: {
+  children: ReactNode;
+  createPreviewState?: () => State;
+}) {
+  const store = useStore(createPreviewState);
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }
 export function usePrototype() {

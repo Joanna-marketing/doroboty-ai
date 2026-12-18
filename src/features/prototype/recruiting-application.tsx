@@ -5,7 +5,13 @@ import { ApplicationRecord } from "./application-record";
 import { nextStages, stageLabels, type Application } from "./model";
 import { usePrototype } from "./store";
 
-export function RecruitingApplication({ application }: { application: Application }) {
+export function RecruitingApplication({
+  application,
+  preview = false,
+}: {
+  application: Application;
+  preview?: boolean;
+}) {
   const { state, run } = usePrototype();
   const [note, setNote] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -28,6 +34,7 @@ export function RecruitingApplication({ application }: { application: Applicatio
         companyName={company?.name ?? ""}
         audience="employer"
         history={application.events}
+        preview={preview}
         statusRef={statusRef}
         footer={
           availableStages.length > 0 ? (

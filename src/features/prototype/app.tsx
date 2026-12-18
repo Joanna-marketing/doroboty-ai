@@ -17,10 +17,18 @@ import {
 import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
+import { P3Preview } from "./p3-preview";
 function AppRoutes() {
   return (
     <Routes>
-      <Route element={<Shell />}>
+      <Route path="podglad/p3" element={<P3Preview />} />
+      <Route
+        element={
+          <PrototypeProvider>
+            <Shell />
+          </PrototypeProvider>
+        }
+      >
         <Route index element={<HomePage />} />
         <Route path="oferty" element={<JobsPage />} />
         <Route path="oferty/:slug" element={<JobPage />} />
@@ -149,10 +157,8 @@ function AppRoutes() {
 }
 export function App() {
   return (
-    <PrototypeProvider>
-      <HashRouter>
-        <AppRoutes />
-      </HashRouter>
-    </PrototypeProvider>
+    <HashRouter>
+      <AppRoutes />
+    </HashRouter>
   );
 }

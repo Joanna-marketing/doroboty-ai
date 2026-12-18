@@ -19,6 +19,7 @@ export function ApplicationRecord({
   companyName,
   audience,
   history,
+  preview = false,
   statusRef,
   children,
   footer,
@@ -27,6 +28,7 @@ export function ApplicationRecord({
   companyName: string;
   audience: "candidate" | "employer";
   history: RecordEvent[];
+  preview?: boolean;
   statusRef?: Ref<HTMLSpanElement>;
   children?: ReactNode;
   footer?: ReactNode;
@@ -39,9 +41,13 @@ export function ApplicationRecord({
     <article className="recruiting-record">
       <header className="recruiting-header">
         <nav aria-label="Ścieżka nawigacji" className="record-breadcrumb">
-          <BackLink to={candidate ? "/app/aplikacje" : "/app/kandydaci"}>
-            {candidate ? "Moje aplikacje" : "Kandydaci"}
-          </BackLink>
+          {preview ? (
+            <BackLink to="/oferty/ai-operations-specialist">Oferta BrightLabs</BackLink>
+          ) : (
+            <BackLink to={candidate ? "/app/aplikacje" : "/app/kandydaci"}>
+              {candidate ? "Moje aplikacje" : "Kandydaci"}
+            </BackLink>
+          )}
           <span aria-hidden="true">/</span>
           <span aria-current="page">{title}</span>
         </nav>
@@ -65,6 +71,7 @@ export function ApplicationRecord({
       <div className="recruiting-layout">
         <RecordSheet
           label={candidate ? "Twoja wysłana aplikacja" : "Materiały kandydata"}
+          defaultSection={preview && application.workSample ? "work-sample" : undefined}
           sections={[
             {
               value: "answer",

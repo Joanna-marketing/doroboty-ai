@@ -7,12 +7,14 @@ type RecordSection = { value: string; label: string; content: ReactNode };
 export function RecordSheet({
   label,
   sections,
+  defaultSection,
   attachment,
   children,
   footer,
 }: {
   label: string;
   sections: RecordSection[];
+  defaultSection?: string;
   attachment?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
@@ -20,7 +22,7 @@ export function RecordSheet({
   return (
     <section className="record-sheet" aria-label={label}>
       <h2 className="sr-only">{label}</h2>
-      <Tabs.Root defaultValue={sections[0]?.value}>
+      <Tabs.Root defaultValue={defaultSection ?? sections[0]?.value}>
         <Tabs.List className="record-tabs" aria-label={label} activateOnFocus>
           {sections.map((section) => (
             <Tabs.Tab
