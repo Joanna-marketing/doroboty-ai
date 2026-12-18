@@ -115,30 +115,38 @@ export function WorkSampleFields({
 
 export function WorkSampleRead({ sample }: { sample: WorkSample }) {
   return (
-    <>
-      <h3>Próbka pracy</h3>
-      <ul className="grid gap-3">
+    <section className="work-sample-evidence" aria-labelledby="sample-answers-title">
+      <h3 id="sample-answers-title">Próbka pracy</h3>
+      <p className="work-sample-help">
+        Zadanie polegało na poprawieniu dwóch etykiet wiadomości i sprawdzeniu proponowanej zmiany w
+        automatyzacji.
+      </p>
+      <ul className="work-sample-answers" aria-label="Korekty etykiet">
         {sample.corrections.map(({ id, label, reason }) => (
           <li key={id}>
-            <strong>
+            <strong className="work-sample-label">
               {id} → {label}
             </strong>
             <p>{reason}</p>
           </li>
         ))}
       </ul>
-      <h4>Proponowana zmiana</h4>
-      <p>{sample.change}</p>
-      <h4>Jak sprawdzić efekt</h4>
-      <p>{sample.verification}</p>
-    </>
+      <div className="work-sample-response">
+        <h4>Proponowana zmiana</h4>
+        <p>{sample.change}</p>
+      </div>
+      <div className="work-sample-response">
+        <h4>Jak sprawdzić efekt</h4>
+        <p>{sample.verification}</p>
+      </div>
+    </section>
   );
 }
 
 const axes = [
-  ["diagnosis", "Diagnoza"],
-  ["change", "Zmiana w automatyzacji"],
-  ["verification", "Weryfikacja"],
+  ["diagnosis", "Diagnoza", "Czy korekty i ich uzasadnienia są trafne?"],
+  ["change", "Zmiana w automatyzacji", "Czy zmiana uwzględnia oba typy błędów?"],
+  ["verification", "Weryfikacja", "Czy test porównuje wynik przed zmianą i po niej?"],
 ] as const;
 
 export function WorkSampleAssessment({ application }: { application: Application }) {
@@ -150,20 +158,41 @@ export function WorkSampleAssessment({ application }: { application: Application
     verification: saved?.verification.toString() ?? "",
   });
   const [note, setNote] = useState(saved?.note ?? "");
+  const [criterionNotes, setCriterionNotes] = useState(
+    saved?.criterionNotes ?? { diagnosis: "", change: "", verification: "" },
+  );
   const [message, setMessage] = useState("");
   const complete = Object.values(scores).every(Boolean);
+  const total = complete
+    ? Object.values(scores).reduce((sum, score) => sum + Number(score), 0)
+    : "—";
+  const isSaved =
+    saved &&
+    saved.note === note.trim() &&
+    axes.every(
+      ([key]) =>
+        saved[key].toString() === scores[key] &&
+        (saved.criterionNotes?.[key] ?? "") === criterionNotes[key].trim(),
+    );
   const review = workSampleReviewSchema.safeParse({
     diagnosis: Number(scores.diagnosis),
     change: Number(scores.change),
     verification: Number(scores.verification),
     note,
+    criterionNotes,
   });
 
   return (
-    <section className="mt-5 grid gap-3 border-t pt-4" aria-label="Ocena próbki pracy">
-      <h3>Ocena próbki pracy</h3>
-      <details>
-        <summary className="cursor-pointer">Pokaż klucz oceny</summary>
+    <section className="work-sample-assessment" aria-labelledby="sample-assessment-title">
+      <div className="work-sample-review-heading">
+        <h3 id="sample-assessment-title">Ocena próbki pracy</h3>
+        {isSaved && <span className="work-sample-tag">Zapisana</span>}
+      </div>
+      <p className="work-sample-help">
+        Przyznaj od 0 do 2 punktów za każde kryterium. Zapis oceny nie zmienia etapu rekrutacji.
+      </p>
+      <details className="work-sample-key">
+        <summary>Pokaż klucz oceny</summary>
         <div className="grid gap-2 pt-2">
           <p>
             Poprawne korekty: Z02 → REKLAMACJA (brak kabla). Z04 → PYTANIE (procedura bez konkretnej
@@ -183,12 +212,19 @@ export function WorkSampleAssessment({ application }: { application: Application
           </p>
         </div>
       </details>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {axes.map(([key, title]) => (
-          <div key={key} className="field">
-            <label htmlFor={`sample-score-${key}`}>{title}</label>
+      <div className="work-sample-criteria">
+        {axes.map(([key, title, description]) => (
+          <div key={key} className="work-sample-criterion field">
+            <div>
+              <label htmlFor={`sample-score-${key}`}>{title}</label>
+              <span className="work-sample-help" id={`sample-criterion-${key}`}>
+                {description}
+              </span>
+            </div>
             <FormSelect
               id={`sample-score-${key}`}
+              ariaDescribedBy={`sample-criterion-${key}`}
+              placeholder="—"
               options={points}
               value={scores[key]}
               onValueChange={(value) => {
@@ -199,6 +235,25 @@ export function WorkSampleAssessment({ application }: { application: Application
           </div>
         ))}
       </div>
+      <details className="work-sample-key work-sample-notes">
+        <summary>Uzasadnienia poszczególnych kryteriów</summary>
+        <div className="grid gap-3">
+          {axes.map(([key, title]) => (
+            <label key={key} className="field">
+              {title}
+              <Textarea
+                rows={2}
+                maxLength={2000}
+                value={criterionNotes[key]}
+                onChange={(event) => {
+                  setCriterionNotes({ ...criterionNotes, [key]: event.target.value });
+                  setMessage("");
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
       <label className="field">
         Uzasadnienie oceny
         <Textarea
@@ -211,12 +266,12 @@ export function WorkSampleAssessment({ application }: { application: Application
           }}
         />
       </label>
-      <p aria-live="polite">
-        Suma:{" "}
-        {complete ? Object.values(scores).reduce((sum, score) => sum + Number(score), 0) : "—"}/6
+      <p className="work-sample-total" aria-live="polite">
+        Suma: {total}/6
       </p>
       <div>
         <Button
+          className="work-sample-save"
           type="button"
           disabled={!complete || !review.success}
           onClick={() => {

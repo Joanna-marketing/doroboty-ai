@@ -295,7 +295,6 @@
 .application-actions .application-send {
   min-width: 161px;
 }
-.application-actions .application-send:disabled {
-  background: var(--gui-color-1);
-  color: var(--gui-text);
+.application-page h1 {
+  color: var(--brand-navy);
 }

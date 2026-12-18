@@ -97,12 +97,12 @@ export function ApplicationRecord({
                     value: "work-sample",
                     label: "Próbka pracy",
                     content: (
-                      <>
+                      <div className="work-sample-layout">
                         <WorkSampleRead sample={application.workSample} />
                         {!candidate && (
                           <WorkSampleAssessment key={application.id} application={application} />
                         )}
-                      </>
+                      </div>
                     ),
                   },
                 ]

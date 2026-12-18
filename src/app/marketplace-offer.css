@@ -22,8 +22,9 @@
 }
 .pp-offer-hero {
   grid-area: hero;
-  background: var(--pp-surface);
-  border: 1px solid var(--pp-ink);
+  background: var(--brand-banner);
+  color: #fff;
+  border: 1px solid var(--pp-line);
   border-radius: var(--pp-radius-large);
   padding: 32px 36px 0;
   min-width: 0;
@@ -52,13 +53,14 @@
 }
 .pp-offer-identity > div > p {
   font-size: 11px;
-  color: var(--pp-muted);
+  color: var(--brand-on-dark-muted);
   margin-top: 6px;
 }
 .pp-offer-category {
+  color: var(--brand-navy);
   margin-left: auto;
   font-size: 13px;
-  border: 1px solid var(--pp-ink);
+  border: 1px solid var(--pp-line);
   border-radius: 999px;
   padding: 7px 12px;
   white-space: nowrap;
@@ -92,7 +94,7 @@
 .pp-offer-key-facts .pp-icon {
   width: 17px;
   height: 17px;
-  color: var(--pp-muted);
+  color: var(--brand-tide);
 }
 .pp-offer-skill-row {
   display: flex;
@@ -105,17 +107,22 @@
   border: 1px solid var(--pp-line);
   padding: 5px 10px;
   border-radius: 999px;
-  color: var(--pp-muted);
+  color: var(--brand-on-dark-muted);
+  background: #ffffff12;
+  border-color: #b6dfda4d;
 }
 .pp-offer-hero-bottom {
-  border-top: 1px solid var(--pp-line);
+  border-top: 1px solid #b6dfda4d;
   padding: 17px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   font-size: 11px;
-  color: var(--pp-muted);
+  color: var(--brand-on-dark-muted);
+}
+.pp-offer-hero a:focus-visible {
+  outline-color: var(--brand-tide);
 }
 .pp-offer-sidebar {
   grid-area: sidebar;
@@ -124,14 +131,15 @@
   min-width: 0;
 }
 .pp-offer-action-card {
-  border: 1px solid var(--pp-ink);
+  border: 1px solid var(--pp-line);
   border-radius: var(--pp-radius-large);
   background: var(--pp-surface);
   overflow: hidden;
 }
 .pp-offer-pay {
+  background: var(--brand-mist);
   padding: 28px 26px 25px;
-  border-bottom: 1px solid var(--pp-ink);
+  border-bottom: 1px solid var(--pp-line);
 }
 .pp-offer-eyebrow {
   font-size: 12px;
@@ -184,7 +192,7 @@
 .pp-offer-description {
   grid-area: description;
   min-width: 0;
-  border: 1px solid var(--pp-ink);
+  border: 1px solid var(--pp-line);
   border-radius: var(--pp-radius-large);
   overflow: hidden;
   background: var(--pp-surface);
@@ -194,7 +202,7 @@
   gap: 30px;
   align-items: center;
   padding: 0 36px;
-  border-bottom: 1px solid var(--pp-ink);
+  border-bottom: 1px solid var(--pp-line);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -249,7 +257,7 @@
 .pp-offer-employer {
   grid-area: employer;
   background: var(--pp-surface);
-  border: 1px solid var(--pp-ink);
+  border: 1px solid var(--pp-line);
   border-radius: var(--pp-radius-large);
   padding: 30px 36px;
   scroll-margin-top: 28px;
@@ -283,6 +291,7 @@
   color: var(--pp-muted);
 }
 .pp-employer-copy > img {
+  filter: hue-rotate(134deg);
   width: 180px;
   height: 145px;
   object-fit: contain;
@@ -394,6 +403,7 @@
     flex-wrap: wrap;
   }
   .pp-offer-category {
+    color: var(--brand-navy);
     font-size: 11px;
     padding: 5px 9px;
   }
@@ -472,6 +482,7 @@
     min-width: 0;
   }
   .pp-offer-category {
+    color: var(--brand-navy);
     margin-left: auto;
   }
   .pp-offer-hero h1 {

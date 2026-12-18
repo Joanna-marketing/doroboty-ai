@@ -35,6 +35,9 @@ export const workSampleReviewSchema = z.object({
   change: z.number().int().min(0).max(2),
   verification: z.number().int().min(0).max(2),
   note: requiredText,
+  criterionNotes: z
+    .object({ diagnosis: draftText, change: draftText, verification: draftText })
+    .optional(),
 });
 export type WorkSample = z.infer<typeof workSampleSchema>;
 export type WorkSampleReview = z.infer<typeof workSampleReviewSchema>;

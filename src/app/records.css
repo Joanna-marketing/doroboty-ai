@@ -2,14 +2,14 @@
 .record-sheet {
   min-width: 0;
   padding: 24px 28px;
-  border: 1px solid var(--gui-text);
+  border: 1px solid var(--brand-line);
   border-radius: 24px;
   background: white;
 }
 .record-tabs {
   display: flex;
   gap: 16px;
-  border-bottom: 1px solid #d8d5d1;
+  border-bottom: 1px solid var(--brand-line);
   margin-bottom: 22px;
 }
 .record-tabs .record-tab {
@@ -31,7 +31,7 @@
   bottom: -1px;
   left: 0;
   height: 3px;
-  background: var(--gui-text);
+  background: var(--brand-sea);
   content: "";
 }
 .record-reading {
@@ -57,7 +57,7 @@
 }
 .record-section {
   padding: 24px 0;
-  border-top: 1px solid #d8d5d1;
+  border-top: 1px solid var(--brand-line);
 }
 .record-section :is(h2, h3) {
   margin-bottom: 8px;
@@ -68,7 +68,7 @@
 }
 .record-footer {
   padding-top: 20px;
-  border-top: 1px solid #d8d5d1;
+  border-top: 1px solid var(--brand-line);
 }
 .record-caption {
   color: var(--gui-text-muted);
@@ -135,7 +135,7 @@
   left: 0;
   width: 9px;
   height: 9px;
-  border: 1px solid var(--gui-text);
+  border: 1px solid var(--brand-line);
   border-radius: 50%;
   background: var(--gui-text);
   content: "";
@@ -146,7 +146,7 @@
   bottom: -7px;
   left: 4px;
   width: 1px;
-  background: #d8d5d1;
+  background: var(--brand-line);
   content: "";
 }
 .process-timeline li:last-child::after {
@@ -179,12 +179,28 @@
   flex-wrap: wrap;
   gap: 12px;
   font-size: 13px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+}
+.recruiting-header {
+  background: var(--brand-banner);
+  color: #fff;
+  border-radius: var(--gui-radius-m);
+  padding: clamp(18px, 3vw, 32px);
+}
+.recruiting-header :focus-visible,
+.recruiting-header .record-stage:focus {
+  outline-color: var(--brand-tide);
+}
+.recruiting-header .record-breadcrumb a {
+  --control-hover-bg: #ffffff19;
+  --control-hover-text: #fff;
 }
 .recruiting-header h1 {
-  font-size: 64px;
-  line-height: 1.04;
-  letter-spacing: -2px;
+  font-family: var(--gui-font-ui);
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -1px;
   overflow-wrap: anywhere;
 }
 .record-meta {
@@ -202,12 +218,13 @@
 }
 .record-meta > span:last-child {
   font-size: 12px;
-  color: var(--gui-text-muted);
+  color: var(--brand-on-dark-muted);
 }
 .record-stage {
   padding: 3px 12px;
   border-radius: 18px;
-  background: #ffe0f7;
+  background: var(--brand-mist);
+  color: var(--brand-navy);
 }
 .record-stage:focus {
   outline: 2px solid var(--gui-focus);
@@ -219,7 +236,7 @@
   grid-template-areas: "margin sheet";
   align-items: start;
   gap: 32px;
-  margin-top: 40px;
+  margin-top: 24px;
 }
 .recruiting-layout > .record-sheet {
   grid-area: sheet;
@@ -280,9 +297,8 @@
     font-size: 12px;
   }
   .recruiting-header h1 {
-    font-size: 47px;
-    line-height: 1.06;
-    letter-spacing: -1.5px;
+    font-size: 30px;
+    letter-spacing: -0.5px;
   }
   .record-meta {
     gap: 10px;

@@ -28,7 +28,13 @@ for (const [name, filename] of [
   }) => {
     const external: string[] = [];
     page.on("request", (request) => {
-      if (!request.url().startsWith("http://127.0.0.1:3106")) external.push(request.url());
+      const url = new URL(request.url());
+      if (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        url.origin !== "http://127.0.0.1:3106"
+      ) {
+        external.push(url.href);
+      }
     });
     await choose(page, name);
     await page.goto("/#/app/profil");
@@ -289,7 +295,7 @@ test("mobile navigation, light-only appearance and keyboard person selection", a
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Motyw" })).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 240)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 246, 248)");
   await page.screenshot({ path: "artifacts/settings-mobile-light.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -458,7 +464,7 @@ test("legacy dark preference keeps scenario data and renders the light interface
     "Zachowaj mój profil",
   );
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 240)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 246, 248)");
   await page.getByRole("button", { name: "Zapisz profil", exact: true }).click();
   expect(
     await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).theme, STORAGE_KEY),
@@ -656,7 +662,7 @@ test("homepage surfaces and marketplace action type roles match the shared refer
   await expect(cards).toHaveCount(3);
   for (const card of await cards.all()) {
     await expect(card).toHaveCSS("border-radius", "24px");
-    await expect(card).toHaveCSS("box-shadow", /rgb\(24, 24, 24\).*1px inset/);
+    await expect(card).toHaveCSS("box-shadow", /rgb\(216, 225, 233\).*1px inset/);
   }
   for (const [width, searchSize, offerSize, payLine] of [
     [1280, "14px", "14px", "34.8px"],
@@ -1032,9 +1038,7 @@ test("work sample flows from candidate draft to manual employer review and invit
     );
   await page
     .getByLabel("Jak sprawdzisz efekt?")
-    .fill(
-      "Porównam starą i nową wersję na nowych, ręcznie oznaczonych wiadomościach. Zmierzę pominięte reklamacje oraz pytania błędnie skierowane do reklamacji.",
-    );
+    .fill("Poproszę zespół o opinię po tygodniu używania nowej wersji.");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Wyślij aplikację", exact: true }).click();
   await page.getByRole("link", { name: "AI Operations Specialist", exact: true }).click();
@@ -1047,26 +1051,55 @@ test("work sample flows from candidate draft to manual employer review and invit
   await page.getByRole("tab", { name: "CV", exact: true }).click();
   await expect(page.getByRole("link", { name: "Pobierz CV (PDF)" })).toBeVisible();
   await page.getByRole("tab", { name: "Próbka pracy" }).click();
+  const key = page.getByText("Pokaż klucz oceny", { exact: true });
+  await key.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Poprawne korekty:", { exact: false })).toBeVisible();
+  await page.keyboard.press("Enter");
   for (const axis of ["diagnosis", "change", "verification"]) {
+    await page.locator(`#sample-score-${axis}`).click();
+    await page.getByRole("option", { name: "0", exact: true }).click();
+  }
+  await expect(page.getByText("Suma: 0/6", { exact: true })).toBeVisible();
+  for (const axis of ["diagnosis", "change"]) {
     await page.locator(`#sample-score-${axis}`).click();
     await page.getByRole("option", { name: "2", exact: true }).click();
   }
-  const note = "Trafne obie korekty. Test uwzględnia dwa kierunki błędu.";
+  const criterionNote = "Opinia zespołu nie porównuje błędów przed zmianą i po niej.";
+  await page.getByText("Uzasadnienia poszczególnych kryteriów", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Weryfikacja", exact: true }).fill(criterionNote);
+  const note = "Trafne obie korekty i zmiana reguły. Brakuje porównania przed zmianą i po niej.";
   await page.getByLabel("Uzasadnienie oceny").fill(note);
   await page.getByRole("button", { name: "Zapisz ocenę próbki" }).click();
   await expect(page.getByText("Ocena próbki została zapisana.")).toBeVisible();
   await page.reload();
   await page.getByRole("tab", { name: "Próbka pracy" }).click();
-  await expect(page.getByText("Suma: 6/6")).toBeVisible();
+  await expect(page.getByText("Suma: 4/6")).toBeVisible();
   await expect(page.getByLabel("Uzasadnienie oceny")).toHaveValue(note);
   await expect(page.locator(".record-stage")).toHaveText("Aplikacja wysłana");
+  await expect(page.getByText("Zapisana", { exact: true })).toBeVisible();
+  const criteriaNotes = page.getByText("Uzasadnienia poszczególnych kryteriów", { exact: true });
+  await criteriaNotes.click();
+  await expect(page.getByRole("textbox", { name: "Weryfikacja", exact: true })).toHaveValue(
+    criterionNote,
+  );
+  await criteriaNotes.click();
+
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+  await page.screenshot({ path: testInfo.outputPath("ocena-probki.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("tab", { name: "Próbka pracy" })).toBeVisible();
+  const evidence = (await page.locator(".work-sample-evidence").boundingBox())!;
+  const assessment = (await page.locator(".work-sample-assessment").boundingBox())!;
+  expect(assessment.y).toBeGreaterThan(evidence.y + evidence.height);
+  expect(assessment.x + assessment.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: testInfo.outputPath("ocena-probki-telefon.png"), fullPage: true });
+
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   await page.getByRole("button", { name: "Zaproszenie na rozmowę", exact: true }).click();
   await expect(page.locator(".record-stage")).toHaveText("Zaproszenie na rozmowę");
-
-  await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.screenshot({ path: testInfo.outputPath("doroboty-arena.png"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("tab", { name: "Próbka pracy" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

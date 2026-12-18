@@ -14,6 +14,10 @@
   font-family: var(--pp-font-heading);
   font-weight: 400;
 }
+.pp-search-form {
+  color: var(--brand-navy);
+  box-shadow: var(--gui-shadow-l);
+}
 .pp-search-field {
   width: auto;
 }
@@ -25,6 +29,7 @@
   border: 1px solid var(--pp-ink);
   border-radius: 18px;
   background: var(--pp-action);
+  color: var(--gui-accent-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
@@ -51,6 +56,26 @@
   border: 1px solid var(--pp-ink);
   border-radius: 18px;
   background: white;
+}
+.pp-intro-section .pp-category-tab {
+  background: #ffffff10;
+  border-color: #b6dfda4d;
+  color: #fff;
+}
+.pp-intro-section .pp-category-tab:hover,
+.pp-intro-section .pp-category-tab.pp-selected {
+  background: var(--brand-mist);
+  border-color: var(--brand-mist);
+  color: var(--brand-navy);
+}
+.pp-intro-section .pp-category-tab small {
+  color: inherit;
+}
+.pp-intro-section :focus-visible {
+  outline-color: var(--brand-tide);
+}
+.pp-intro-section .pp-search-form :focus-visible {
+  outline-color: var(--brand-sea);
 }
 .pp-filter-dialog[data-slot="dialog-content"] {
   inset: 0;
