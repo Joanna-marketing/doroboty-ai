@@ -192,6 +192,7 @@
   outline-color: var(--brand-tide);
 }
 .recruiting-header .record-breadcrumb a {
+  color: var(--brand-on-dark-muted);
   --control-hover-bg: #ffffff19;
   --control-hover-text: #fff;
 }
