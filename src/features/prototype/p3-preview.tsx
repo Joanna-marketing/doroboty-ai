@@ -71,7 +71,7 @@ function P3PreviewRecord() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link to="/" className="brand">
           <BrandMark />
-          DoRoboty.ai
+          Do Roboty Pilot
         </Link>
         <span className="text-sm text-muted-foreground">{recruiter.name} · BrightLabs</span>
       </div>

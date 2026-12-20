@@ -274,14 +274,14 @@ export function WorkSampleAssessment({ application }: { application: Application
           className="work-sample-save"
           type="button"
           disabled={!complete || !review.success}
-          onClick={() => {
+          onClick={async () => {
             if (
               review.success &&
-              run({
+              (await run({
                 type: "review_work_sample",
                 applicationId: application.id,
                 review: review.data,
-              })
+              }))
             )
               setMessage("Ocena próbki została zapisana.");
           }}

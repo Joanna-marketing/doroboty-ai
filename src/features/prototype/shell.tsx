@@ -220,6 +220,7 @@ export function Shell() {
                     key={item.to}
                     className="hidden text-sm font-medium text-muted-foreground transition-colors hover:text-foreground md:inline"
                     to={item.to}
+                    data-analytics={item.to === "/oferty" ? "offers-link" : undefined}
                   >
                     {item.label}
                   </Link>
@@ -295,7 +296,9 @@ export function Shell() {
                 aria-label="Stopka"
                 className="flex flex-wrap content-start gap-x-6 gap-y-3 text-sm text-muted-foreground sm:justify-end"
               >
-                <Link to="/oferty">Oferty</Link>
+                <Link to="/oferty" data-analytics="offers-link">
+                  Oferty
+                </Link>
                 <Link to="/metodologia">Metodologia</Link>
                 <Link to="/polityka-prywatnosci">Prywatność</Link>
                 <Link className="inline-flex items-center gap-1" to="/auth/sign-in">

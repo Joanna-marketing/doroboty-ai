@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { STORAGE_KEY } from "../../src/features/prototype/storage";
+import { SCENARIO_DB } from "../../src/features/prototype/browser-storage";
 
 test("P3 opens on a reviewed work sample and isolates preview changes", async ({
   page,
@@ -37,7 +37,9 @@ test("P3 opens on a reviewed work sample and isolates preview changes", async ({
 
   await page.getByRole("button", { name: "Zaproszenie na rozmowę", exact: true }).click();
   await expect(page.locator(".record-stage")).toHaveText("Zaproszenie na rozmowę");
-  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  expect(
+    await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)),
+  ).not.toContain(SCENARIO_DB);
   await page.reload();
   await expect(sampleTab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".record-stage")).toHaveText("W przeglądzie");
@@ -46,6 +48,7 @@ test("P3 opens on a reviewed work sample and isolates preview changes", async ({
 test("BrightLabs accepts an application without a work sample", async ({ page }) => {
   await page.goto("/#/auth/sign-in");
   await page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true }).click();
+  await expect(page).not.toHaveURL(/#\/auth\/sign-in/);
   await page.goto("/#/aplikuj/ai-operations-specialist");
   await expect(page.getByText("Opcjonalne zadanie", { exact: false })).toBeVisible();
   await page
@@ -57,10 +60,12 @@ test("BrightLabs accepts an application without a work sample", async ({ page })
   await expect(page.getByRole("tab", { name: "Odpowiedź", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Próbka pracy" })).toHaveCount(0);
 
-  const saved = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  const savedApplication = page.url();
   await page.goto("/#/podglad/p3");
   await expect(page.getByText("Suma: 4/6")).toBeVisible();
   await page.getByRole("button", { name: "Zaproszenie na rozmowę", exact: true }).click();
   await expect(page.locator(".record-stage")).toHaveText("Zaproszenie na rozmowę");
-  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
+  await page.goto(savedApplication);
+  await expect(page.locator(".record-stage")).toHaveText("Aplikacja wysłana");
+  await expect(page.getByRole("tab", { name: "Próbka pracy" })).toHaveCount(0);
 });

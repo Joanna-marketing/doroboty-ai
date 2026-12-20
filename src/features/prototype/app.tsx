@@ -18,6 +18,7 @@ import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 import { P3Preview } from "./p3-preview";
+import { EventScout } from "./event-scout";
 function AppRoutes() {
   return (
     <Routes>
@@ -158,6 +159,7 @@ function AppRoutes() {
 export function App() {
   return (
     <HashRouter>
+      <EventScout />
       <AppRoutes />
     </HashRouter>
   );

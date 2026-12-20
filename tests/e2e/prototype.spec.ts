@@ -1,11 +1,38 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { initialState } from "../../src/features/prototype/model";
+import { initialState, type State } from "../../src/features/prototype/model";
+import { SCENARIO_DB, SCENARIO_STORE } from "../../src/features/prototype/browser-storage";
 import { STORAGE_KEY } from "../../src/features/prototype/storage";
 import { readFile } from "node:fs/promises";
+async function storedScenario(page: Page): Promise<State | null> {
+  const raw = await page.evaluate(
+    ({ databaseName, storeName, key }) => {
+      return new Promise<string | null>((resolve, reject) => {
+        const open = indexedDB.open(databaseName, 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const database = open.result;
+          const transaction = database.transaction(storeName, "readonly");
+          const read = transaction.objectStore(storeName).get(key);
+          transaction.oncomplete = () => {
+            database.close();
+            resolve(read.result ?? null);
+          };
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error);
+          };
+        };
+      });
+    },
+    { databaseName: SCENARIO_DB, storeName: SCENARIO_STORE, key: STORAGE_KEY },
+  );
+  return raw === null ? null : JSON.parse(raw);
+}
 async function choose(page: Page, name: string) {
   await page.goto("/#/auth/sign-in");
   await page.getByRole("button", { name: `Wejdź jako ${name}`, exact: true }).click();
+  await expect(page).not.toHaveURL(/#\/auth\/sign-in/);
 }
 async function application(page: Page) {
   await choose(page, "Anna Kowalska");
@@ -29,12 +56,8 @@ for (const [name, filename] of [
     const external: string[] = [];
     page.on("request", (request) => {
       const url = new URL(request.url());
-      if (
-        (url.protocol === "http:" || url.protocol === "https:") &&
-        url.origin !== "http://127.0.0.1:3106"
-      ) {
-        external.push(url.href);
-      }
+      if (["http:", "https:"].includes(url.protocol) && url.origin !== "http://127.0.0.1:3106")
+        external.push(request.url());
     });
     await choose(page, name);
     await page.goto("/#/app/profil");
@@ -132,9 +155,11 @@ test("published job → saved offer/draft → submitted application → employer
   await answer.fill(draftAnswer);
   await page.getByRole("button", { name: "Zapisz szkic" }).click();
   await expect(page.getByRole("status")).toHaveText("Szkic został zapisany.");
-  expect(
-    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).drafts.at(-1), STORAGE_KEY),
-  ).toMatchObject({ notes: "", generated: "", answer: draftAnswer });
+  expect((await storedScenario(page))?.drafts.at(-1)).toMatchObject({
+    notes: "",
+    generated: "",
+    answer: draftAnswer,
+  });
   await page.reload();
   await expect(answer).toHaveValue(draftAnswer);
   await page.getByRole("checkbox").check();
@@ -153,6 +178,7 @@ test("published job → saved offer/draft → submitted application → employer
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   for (const label of ["Zaproszenie na rozmowę", "Pierwsza rozmowa odbyta", "Kolejny etap"])
     await page.getByRole("button", { name: label, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Zatrudnienie", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Zatrudnienie", exact: true })).toBeVisible();
   await choose(page, "Anna Kowalska");
@@ -198,7 +224,7 @@ test("invalid import preserves state, valid import replaces state, reset asks fo
 }) => {
   await choose(page, "Anna Kowalska");
   await page.goto("/#/app/settings");
-  const before = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  const before = await storedScenario(page);
   await page.getByLabel("Importuj plik scenariusza").setInputFiles({
     name: "invalid.json",
     mimeType: "application/json",
@@ -206,7 +232,7 @@ test("invalid import preserves state, valid import replaces state, reset asks fo
   });
   await page.getByRole("button", { name: "Importuj", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Nieprawidłowy plik");
-  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe(before);
+  expect(await storedScenario(page)).toEqual(before);
   const imported = initialState();
   imported.activePersonId = "candidate-anna";
   imported.people[0].name = "Zaimportowana Anna";
@@ -225,12 +251,7 @@ test("invalid import preserves state, valid import replaces state, reset asks fo
   await expect(page.getByText("Zaimportowana Anna", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Resetuj scenariusz", exact: true }).click();
   await page.getByRole("button", { name: "Resetuj", exact: true }).click();
-  expect(
-    await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key)!).activePersonId,
-      STORAGE_KEY,
-    ),
-  ).toBe(null);
+  await expect.poll(async () => (await storedScenario(page))?.activePersonId).toBe(null);
 });
 test("unreadable save stays untouched while the user works in memory", async ({ page }) => {
   await page.goto("/");
@@ -246,7 +267,7 @@ test("unreadable save stays untouched while the user works in memory", async ({ 
 });
 test("storage denial keeps the app usable and offers export", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(Storage.prototype, "setItem", {
+    Object.defineProperty(IDBObjectStore.prototype, "put", {
       value() {
         throw new Error("Storage denied");
       },
@@ -257,6 +278,52 @@ test("storage denial keeps the app usable and offers export", async ({ page }) =
   await page.goto("/#/app/profil");
   await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
 });
+test("overlapping saves keep the first committed value and warn the other tab", async ({
+  page,
+  context,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  await expect.poll(() => storedScenario(page)).not.toBeNull();
+  const stale = await context.newPage();
+  await stale.goto("/#/app/profil");
+  await expect(stale.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
+  const blocker = await context.newPage();
+  await blocker.goto("/");
+  await blocker.evaluate((key) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    window.addEventListener("release-test-lock", release, { once: true });
+    return new Promise<void>((resolve) => {
+      void navigator.locks.request(key, async () => {
+        resolve();
+        await hold;
+      });
+    });
+  }, STORAGE_KEY);
+  const field = "Imię i nazwisko";
+  const save = "Zapisz profil";
+  const queued = () =>
+    blocker.evaluate(async (key) => {
+      return (await navigator.locks.query()).pending?.filter((lock) => lock.name === key).length;
+    }, STORAGE_KEY);
+  try {
+    await page.getByLabel(field).fill("Nowsza wersja profilu");
+    await page.getByRole("button", { name: save, exact: true }).click();
+    await expect.poll(queued).toBe(1);
+    await stale.getByLabel(field).fill("Starsza karta profilu");
+    await stale.getByRole("button", { name: save, exact: true }).click();
+    await expect.poll(queued).toBe(2);
+  } finally {
+    await blocker.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
+  }
+  await expect(page.getByText("Profil został zapisany.", { exact: true })).toBeVisible();
+  await expect(stale.getByText(/Zapis zmienił się w innej karcie/)).toBeVisible();
+  await expect(stale.getByText("Profil został zapisany.", { exact: true })).toHaveCount(0);
+  await stale.reload();
+  await expect(stale.getByLabel(field)).toHaveValue("Nowsza wersja profilu");
+});
+
 test("map, hash deep links and unknown records work without external requests", async ({
   page,
 }) => {
@@ -371,6 +438,7 @@ for (const width of [1440, 375]) {
       buffer: Buffer.from(JSON.stringify(legacy)),
     });
     await page.getByRole("button", { name: "Importuj", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Dane zostały zaimportowane.");
     await page.goto(`/#/aplikuj/${job.slug}`);
     await page.reload();
     const form = page.locator("main form");
@@ -408,12 +476,7 @@ for (const width of [1440, 375]) {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toHaveText("Szkic został zapisany.");
-    expect(
-      await page.evaluate(
-        (key) => JSON.parse(localStorage.getItem(key)!).drafts.at(-1),
-        STORAGE_KEY,
-      ),
-    ).toEqual({ ...draft, answer: editedAnswer });
+    expect((await storedScenario(page))?.drafts.at(-1)).toEqual({ ...draft, answer: editedAnswer });
     await page.reload();
     await expect(answer).toHaveValue(editedAnswer);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -429,12 +492,7 @@ for (const width of [1440, 375]) {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(page.getByText("Aplikacja została wysłana.", { exact: false })).toBeVisible();
-    expect(
-      await page.evaluate(
-        (key) => JSON.parse(localStorage.getItem(key)!).applications.at(-1),
-        STORAGE_KEY,
-      ),
-    ).toMatchObject({
+    expect((await storedScenario(page))?.applications.at(-1)).toMatchObject({
       sourceNotes: draft.notes,
       generatedAnswer: draft.generated,
       answer: editedAnswer,
@@ -466,9 +524,10 @@ test("legacy dark preference keeps scenario data and renders the light interface
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 246, 248)");
   await page.getByRole("button", { name: "Zapisz profil", exact: true }).click();
-  expect(
-    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).theme, STORAGE_KEY),
-  ).toBeUndefined();
+  await expect(page.getByRole("status")).toHaveText("Profil został zapisany.");
+  const saved = await storedScenario(page);
+  expect(saved).not.toBeNull();
+  expect(saved).not.toHaveProperty("theme");
 });
 
 test("Poster People offer keeps desktop conditions/actions and places them before mobile reading", async ({
@@ -882,13 +941,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     }
     await page.locator("form").dispatchEvent("submit");
     expect(
-      await page.evaluate(
-        (key) =>
-          JSON.parse(localStorage.getItem(key)!).applications.filter(
-            (item: { candidateId: string }) => item.candidateId === "candidate-anna",
-          ).length,
-        STORAGE_KEY,
-      ),
+      (await storedScenario(page))?.applications.filter(
+        (item) => item.candidateId === "candidate-anna",
+      ).length,
     ).toBe(1);
     await page.clock.fastForward(reducedMotion === "reduce" ? 1 : 1000);
     await expect(page).toHaveURL(/#\/app\/aplikacje\?wyslano=1$/);
@@ -922,8 +977,8 @@ test("candidate record shares snapshot tabs while excluding employer notes and m
     key: STORAGE_KEY,
     raw: JSON.stringify(state),
   });
-  await page.goto("/#/app/aplikacje/application-example");
   await page.reload();
+  await page.goto("/#/app/aplikacje/application-example");
   await expect(
     page.getByRole("heading", { level: 1, name: record.jobTitle, exact: true }),
   ).toBeVisible();
@@ -984,8 +1039,8 @@ test("candidate snapshot supports custom CV and long content at desktop and mobi
     key: STORAGE_KEY,
     raw: JSON.stringify(state),
   });
-  await page.goto("/#/app/aplikacje/application-example");
   await page.reload();
+  await page.goto("/#/app/aplikacje/application-example");
   await page.getByRole("tab", { name: "CV", exact: true }).click();
   await expect(page.getByRole("tabpanel", { name: "CV", exact: true })).toContainText(record.cv);
   await expect(page.locator("iframe[title='Podgląd CV (PDF)']")).toHaveCount(0);

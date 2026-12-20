@@ -37,11 +37,11 @@ export function SettingsPage() {
       setError("Nie udało się odczytać pliku.");
     }
   }
-  function confirm() {
+  async function confirm() {
+    setMessage("");
     if (pending === "reset") {
-      reset();
-      setMessage("Przywrócono scenariusz początkowy.");
-    } else if (importState(raw)) {
+      if (await reset()) setMessage("Przywrócono scenariusz początkowy.");
+    } else if (await importState(raw)) {
       setMessage("Dane zostały zaimportowane.");
     }
     setPending(null);
@@ -127,6 +127,12 @@ export function PrivacyPage() {
           Profile, aplikacje i ustawienia pozostają w pamięci tej przeglądarki. Aplikacja nie wysyła
           ich do bazy, dostawcy AI ani systemu analitycznego. Plik eksportu zawiera cały lokalny
           scenariusz, w tym notatki.
+        </p>
+        <p>
+          Do pomiaru korzystania z opublikowanego demo wysyłamy do PostHoga odsłony wybranych
+          publicznych stron i kliknięcia linku „Oferty”. PostHog zapisuje adres IP przy zdarzeniu i
+          przechowuje zdarzenia przez rok. Analityka działa bez plików cookie. Nie wysyłamy profili
+          ani treści formularzy. Nagrywanie sesji jest wyłączone.
         </p>
         <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach lub wyczyścić dane

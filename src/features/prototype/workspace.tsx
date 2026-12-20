@@ -51,8 +51,8 @@ export function PersonPicker() {
             <p className="my-4 text-muted-foreground">{person.headline}</p>
             <Button
               variant="outline"
-              onClick={() => {
-                run({ type: "select_person", id: person.id });
+              onClick={async () => {
+                if (!(await run({ type: "select_person", id: person.id }))) return;
                 navigate(
                   person.role === "candidate"
                     ? (safeNext ?? "/app")
@@ -145,19 +145,23 @@ export function ProfilePage({ preview = false }: { preview?: boolean }) {
   const { state, run } = usePrototype();
   const person = currentPerson(state)!;
   const [message, setMessage] = useState("");
-  function save(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setMessage("");
     const data = new FormData(e.currentTarget);
     if (
-      run({
-        type: "profile",
-        value: {
-          name: String(data.get("name")),
-          headline: String(data.get("headline")),
-          bio: String(data.get("bio")),
-          location: String(data.get("location")),
+      await run(
+        {
+          type: "profile",
+          value: {
+            name: String(data.get("name")),
+            headline: String(data.get("headline")),
+            bio: String(data.get("bio")),
+            location: String(data.get("location")),
+          },
         },
-      })
+        { requirePersistence: true },
+      )
     )
       setMessage("Profil został zapisany.");
   }
@@ -279,7 +283,7 @@ function ApplyForm({ slug }: { slug: string | undefined }) {
         </Link>
       </section>
     );
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (submittedOnce.current) return;
     setAttempted(true);
@@ -298,7 +302,7 @@ function ApplyForm({ slug }: { slug: string | undefined }) {
     submittedOnce.current = true;
     const rect = sendButton.current?.getBoundingClientRect();
     if (
-      !run({
+      !(await run({
         type: "submit",
         jobId: job!.id,
         notes,
@@ -306,7 +310,7 @@ function ApplyForm({ slug }: { slug: string | undefined }) {
         answer,
         consent,
         workSample: sample,
-      })
+      }))
     ) {
       submittedOnce.current = false;
       return;
@@ -470,9 +474,9 @@ function ApplyForm({ slug }: { slug: string | undefined }) {
                 type="button"
                 disabled={submitted}
                 variant="outline"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    run({
+                    await run({
                       type: "draft",
                       jobId: job.id,
                       notes,

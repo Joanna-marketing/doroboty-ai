@@ -21,7 +21,7 @@ describe("browser persistence and recovery", () => {
   it("round-trips a complete valid scenario", () => {
     const storage = memory();
     const s = initialState();
-    saveState(storage, s);
+    saveState(storage, serializeState(s), null);
     expect(readState(storage).state).toEqual(s);
     expect(parseState(serializeState(s))).toEqual(s);
   });
@@ -41,7 +41,6 @@ describe("browser persistence and recovery", () => {
         getItem() {
           throw new Error("Denied");
         },
-        setItem() {},
       }).blocked,
     ).toBe(true);
   });
@@ -53,8 +52,28 @@ describe("browser persistence and recovery", () => {
         throw new Error("QuotaExceededError");
       },
     };
-    expect(() => saveState(storage, initialState())).toThrow("Wyeksportuj");
+    expect(() => saveState(storage, serializeState(initialState()), old)).toThrow("Wyeksportuj");
     expect(storage.getItem()).toBe(old);
+  });
+  it("preserves newer data when saving from an older tab", () => {
+    const storage = memory();
+    const previous = readState(storage).raw;
+    const state = initialState();
+    const raw = serializeState(state);
+    saveState(storage, raw, previous);
+    const changed = serializeState({ ...state, saved: [] });
+    expect(() => saveState(storage, changed, previous)).toThrow("innej karcie");
+    expect(storage.getItem(STORAGE_KEY)).toBe(raw);
+  });
+  it("keeps oversized changes out of exports that cannot be imported", () => {
+    const state = initialState();
+    state.jobs = Array.from({ length: 180 }, (_, index) => ({
+      ...state.jobs[0],
+      id: "job-" + index,
+      slug: "job-" + index,
+      description: "x".repeat(12_000),
+    }));
+    expect(() => serializeState(state)).toThrow("limit 2 MB");
   });
   it("rejects invalid references and oversized files", () => {
     const s = initialState();
