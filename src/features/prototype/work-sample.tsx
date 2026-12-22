@@ -31,84 +31,96 @@ export function WorkSampleFields({
   }
 
   return (
-    <fieldset className="grid gap-5" disabled={disabled}>
+    <fieldset className="candidate-sample-fields" disabled={disabled}>
       <legend className="sr-only">Zadanie do próbki pracy</legend>
-      <p>
+      <p className="candidate-sample-instructions">
         Asystent sklepu kieruje wiadomości do dwóch kolejek. Popraw dwie etykiety, zaproponuj zmianę
         i zaplanuj sprawdzenie jej efektu.
       </p>
-      <p>
-        <strong>Reklamacja</strong> oznacza konkretny problem z zamówieniem, także gdy klient
-        jednocześnie pyta. <strong>Pytanie</strong> to prośba o informację lub instrukcję bez
-        takiego problemu.
-      </p>
-      <ul className="grid gap-3" aria-label="Fikcyjne wiadomości od klientów">
-        {sampleMessages.map(([id, message, label]) => (
-          <li key={id} className="rounded-lg border p-3">
-            <strong>{id}</strong> · {message}
-            <p className="text-sm text-muted-foreground">Etykieta asystenta: {label}</p>
-          </li>
-        ))}
-      </ul>
-      {value.corrections.map((correction, index) => (
-        <fieldset className="grid gap-3 rounded-lg border p-3" key={index}>
-          <legend className="px-1">Korekta {index + 1}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="field">
-              <label htmlFor={`sample-message-${index}`}>Wiadomość</label>
-              <FormSelect
-                id={`sample-message-${index}`}
-                value={correction.id}
-                options={messageOptions}
-                disabled={disabled}
-                onValueChange={(id) => updateCorrection(index, { id: id as typeof correction.id })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor={`sample-label-${index}`}>Poprawna etykieta</label>
-              <FormSelect
-                id={`sample-label-${index}`}
-                value={correction.label}
-                options={labelOptions}
-                disabled={disabled}
-                onValueChange={(label) =>
-                  updateCorrection(index, { label: label as typeof correction.label })
-                }
-              />
-            </div>
-          </div>
+      <div className="candidate-sample-columns">
+        <section className="candidate-sample-reference" aria-labelledby="sample-reference-title">
+          <h4 id="sample-reference-title">Wiadomości do sprawdzenia</h4>
+          <p className="candidate-sample-rules">
+            <strong>Reklamacja</strong> oznacza konkretny problem z zamówieniem, także gdy klient
+            jednocześnie pyta. <strong>Pytanie</strong> to prośba o informację lub instrukcję bez
+            takiego problemu.
+          </p>
+          <ul className="candidate-sample-messages" aria-label="Fikcyjne wiadomości od klientów">
+            {sampleMessages.map(([id, message, label]) => (
+              <li key={id}>
+                <p>
+                  <strong>{id}</strong> · {message}
+                </p>
+                <p className="candidate-sample-assistant-label">Etykieta asystenta: {label}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="candidate-sample-responses" aria-labelledby="sample-response-title">
+          <h4 id="sample-response-title">Twoje odpowiedzi</h4>
+          {value.corrections.map((correction, index) => (
+            <fieldset className="candidate-sample-correction" key={index}>
+              <legend>Korekta {index + 1}</legend>
+              <div className="candidate-sample-selects">
+                <div className="field">
+                  <label htmlFor={`sample-message-${index}`}>Wiadomość</label>
+                  <FormSelect
+                    id={`sample-message-${index}`}
+                    value={correction.id}
+                    options={messageOptions}
+                    disabled={disabled}
+                    onValueChange={(id) =>
+                      updateCorrection(index, { id: id as typeof correction.id })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`sample-label-${index}`}>Poprawna etykieta</label>
+                  <FormSelect
+                    id={`sample-label-${index}`}
+                    value={correction.label}
+                    options={labelOptions}
+                    disabled={disabled}
+                    onValueChange={(label) =>
+                      updateCorrection(index, { label: label as typeof correction.label })
+                    }
+                  />
+                </div>
+              </div>
+              <label className="field">
+                Uzasadnienie korekty {index + 1}
+                <Textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={correction.reason}
+                  onChange={(event) => updateCorrection(index, { reason: event.target.value })}
+                />
+              </label>
+            </fieldset>
+          ))}
           <label className="field">
-            Uzasadnienie korekty {index + 1}
+            Co zmienisz w automatyzacji?
             <Textarea
-              rows={2}
+              rows={3}
               maxLength={2000}
-              value={correction.reason}
-              onChange={(event) => updateCorrection(index, { reason: event.target.value })}
+              value={value.change}
+              onChange={(event) => onChange({ ...value, change: event.target.value })}
             />
           </label>
-        </fieldset>
-      ))}
-      <label className="field">
-        Co zmienisz w automatyzacji?
-        <Textarea
-          rows={3}
-          maxLength={2000}
-          value={value.change}
-          onChange={(event) => onChange({ ...value, change: event.target.value })}
-        />
-      </label>
-      <label className="field">
-        Jak sprawdzisz efekt?
-        <Textarea
-          rows={3}
-          maxLength={2000}
-          value={value.verification}
-          onChange={(event) => onChange({ ...value, verification: event.target.value })}
-        />
-      </label>
-      <p className="application-help">
-        Porównaj działanie przed i po zmianie. Uwzględnij błędy w obu kategoriach.
-      </p>
+          <label className="field">
+            Jak sprawdzisz efekt?
+            <Textarea
+              rows={3}
+              maxLength={2000}
+              value={value.verification}
+              onChange={(event) => onChange({ ...value, verification: event.target.value })}
+            />
+          </label>
+          <p className="application-help">
+            Porównaj działanie przed i po zmianie. Uwzględnij błędy w obu kategoriach.
+          </p>
+        </section>
+      </div>
     </fieldset>
   );
 }
@@ -116,11 +128,13 @@ export function WorkSampleFields({
 export function WorkSampleRead({ sample }: { sample: WorkSample }) {
   return (
     <section className="work-sample-evidence" aria-labelledby="sample-answers-title">
-      <h3 id="sample-answers-title">Próbka pracy</h3>
-      <p className="work-sample-help">
-        Zadanie polegało na poprawieniu dwóch etykiet wiadomości i sprawdzeniu proponowanej zmiany w
-        automatyzacji.
-      </p>
+      <header className="work-sample-evidence-heading">
+        <h3 id="sample-answers-title">Próbka pracy</h3>
+        <p className="work-sample-help">
+          Zadanie polegało na poprawieniu dwóch etykiet wiadomości i sprawdzeniu proponowanej zmiany
+          w automatyzacji.
+        </p>
+      </header>
       <ul className="work-sample-answers" aria-label="Korekty etykiet">
         {sample.corrections.map(({ id, label, reason }) => (
           <li key={id}>
@@ -184,13 +198,18 @@ export function WorkSampleAssessment({ application }: { application: Application
 
   return (
     <section className="work-sample-assessment" aria-labelledby="sample-assessment-title">
-      <div className="work-sample-review-heading">
-        <h3 id="sample-assessment-title">Ocena próbki pracy</h3>
-        {isSaved && <span className="work-sample-tag">Zapisana</span>}
-      </div>
-      <p className="work-sample-help">
-        Przyznaj od 0 do 2 punktów za każde kryterium. Zapis oceny nie zmienia etapu rekrutacji.
-      </p>
+      <header className="work-sample-review-heading">
+        <div className="work-sample-review-title">
+          <h3 id="sample-assessment-title">Ocena próbki pracy</h3>
+          {isSaved && <span className="work-sample-tag">Zapisana</span>}
+        </div>
+        <p className="work-sample-help">
+          Przyznaj od 0 do 2 punktów za każde kryterium. Zapis oceny nie zmienia etapu rekrutacji.
+        </p>
+        <p className="work-sample-total" aria-live="polite">
+          Suma: {total}/6
+        </p>
+      </header>
       <details className="work-sample-key">
         <summary>Pokaż klucz oceny</summary>
         <div className="grid gap-2 pt-2">
@@ -266,9 +285,6 @@ export function WorkSampleAssessment({ application }: { application: Application
           }}
         />
       </label>
-      <p className="work-sample-total" aria-live="polite">
-        Suma: {total}/6
-      </p>
       <div>
         <Button
           className="work-sample-save"

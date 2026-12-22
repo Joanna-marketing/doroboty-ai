@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import { CheckCircle2, FileText } from "lucide-react";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  CheckCircle2,
+  FileText,
+  Settings2,
+  UserRound,
+} from "lucide-react";
 import { ConfettiBurst, type ConfettiOrigin } from "@/components/confetti-burst";
 import { BackLink } from "@/components/back-link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,6 +34,12 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     </label>
   );
 }
+const demoProfiles = {
+  candidate: { label: "Profil kandydata", Icon: UserRound },
+  employer: { label: "Profil pracodawcy", Icon: BriefcaseBusiness },
+  operator: { label: "Panel operatora", Icon: Settings2 },
+};
+
 export function PersonPicker() {
   const { state, run } = usePrototype();
   const navigate = useNavigate();
@@ -39,33 +52,43 @@ export function PersonPicker() {
       : state.people;
   const safeNext = next && /^\/(?!\/)/.test(next) && !next.startsWith("/auth") ? next : null;
   return (
-    <section className="prototype-section max-w-4xl">
-      <h1>Wybierz osobę</h1>
-      <p className="mt-4 mb-8 text-muted-foreground">
-        Wybierz profil, z którego chcesz korzystać w prototypie. Hasło nie jest potrzebne.
-      </p>
-      <div className="grid gap-5 sm:grid-cols-2">
-        {people.map((person) => (
-          <article key={person.id} className="prototype-panel">
-            <h2 className="text-xl">{person.name}</h2>
-            <p className="my-4 text-muted-foreground">{person.headline}</p>
-            <Button
-              variant="outline"
-              onClick={async () => {
-                if (!(await run({ type: "select_person", id: person.id }))) return;
-                navigate(
-                  person.role === "candidate"
-                    ? (safeNext ?? "/app")
-                    : person.role === "employer"
-                      ? "/app/oferty"
-                      : "/app/case",
-                );
-              }}
-            >
-              Wejdź jako {person.name}
-            </Button>
-          </article>
-        ))}
+    <section className="prototype-section demo-picker" aria-labelledby="demo-picker-title">
+      <header className="demo-picker-heading">
+        <h1 id="demo-picker-title">Wybierz osobę</h1>
+        <p>Wybierz profil demonstracyjny, aby wejść do aplikacji bez hasła.</p>
+      </header>
+      <div className="demo-picker-grid">
+        {people.map((person) => {
+          const { label, Icon } = demoProfiles[person.role];
+          return (
+            <article key={person.id} className="demo-profile">
+              <p className="demo-profile-role">
+                <Icon size={18} aria-hidden="true" />
+                {label}
+              </p>
+              <div className="demo-profile-details">
+                <h2>{person.name}</h2>
+                <p>{person.headline}</p>
+              </div>
+              <Button
+                className="demo-profile-action"
+                onClick={async () => {
+                  if (!(await run({ type: "select_person", id: person.id }))) return;
+                  navigate(
+                    person.role === "candidate"
+                      ? (safeNext ?? "/app")
+                      : person.role === "employer"
+                        ? "/app/oferty"
+                        : "/app/case",
+                  );
+                }}
+              >
+                Wejdź jako {person.name}
+                <ArrowRight size={17} aria-hidden="true" />
+              </Button>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
@@ -382,15 +405,15 @@ function ApplyForm({ slug }: { slug: string | undefined }) {
           </section>
           {job.id === workSampleJobId && (
             <section
-              className="application-form-section grid gap-4"
+              className="application-form-section candidate-sample"
               aria-labelledby="sample-heading"
             >
-              <h3 id="sample-heading" tabIndex={-1} ref={sampleHeading}>
-                Próbka pracy
-              </h3>
-              <p className="application-help">
-                Opcjonalne zadanie · około 15 minut · fikcyjne dane.
-              </p>
+              <header className="candidate-sample-header">
+                <h3 id="sample-heading" tabIndex={-1} ref={sampleHeading}>
+                  Próbka pracy
+                </h3>
+                <p>Opcjonalne zadanie · około 15 minut · fikcyjne dane</p>
+              </header>
               {sample ? (
                 <>
                   <WorkSampleFields
